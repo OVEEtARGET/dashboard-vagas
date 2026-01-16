@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="ISO-8859-1">
+<title>Dashboard de Controle de Vagas</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+    padding: 20px;
+}
+
+h1 {
+    margin-bottom: 5px;
+}
+
+input[type="file"], select {
+    margin: 10px 0;
+    padding: 6px;
+    font-size: 14px;
+}
+
+.cards {
+    display: flex;
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.card {
+    padding: 15px;
+    border-radius: 6px;
+    color: white;
+    flex: 1;
+    text-align: center;
+    font-weight: bold;
+}
+
+.green { background: #28a745; }
+.yellow { background: #ffc107; color: black; }
+.orange { background: #fd7e14; }
+.red { background: #dc3545; }
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    background: white;
+    font-size: 13px;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 6px;
+    text-align: center;
+}
+
+th {
+    background: #222;
+    color: white;
+}
+
+.baixo { background: #d4edda; }
+.atencao { background: #fff3cd; }
+.critico { background: #ffe5b4; }
+.emergencia { background: #f8d7da; }
+
+.badge {
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Dashboard de Controle de Vagas</h1>
+<p>Gestao visual por cargo e nivel de risco</p>
+
+<label><strong>Upload da planilha CSV:</strong></label><br>
+<input type="file" id="csvFile" accept=".csv">
+
+<br><br>
+
+<label><strong>Filtrar por cargo:</strong></label><br>
+<select id="filtroCargo"></select>
+
+<div class="cards">
+    <div class="card green" id="baixo">Baixo<br>0</div>
+    <div class="card yellow" id="atencao">Atencao<br>0</div>
+    <div class="card orange" id="critico">Critico<br>0</div>
+    <div class="card red" id="emergencia">Emergencia<br>0</div>
+</div>
+
+<table>
+<thead>
+<tr>
+    <th>Provimento</th>
+    <th>Cargo</th>
+    <th>Cliente</th>
+    <th>Abertura</th>
+    <th>Dias</th>
+    <th>Risco</th>
+    <th>Status</th>
+    <th>Candidato</th>
+</tr>
+</thead>
+<tbody id="tabela"></tbody>
+</table>
+
+<script>
+let vagas = [];
+
+function risco(dias) {
+    dias = parseInt(dias) || 0;
+    if (dias <= 7) return { nome: "Baixo", cor: "green", linha: "baixo" };
+    if (dias <= 15) return { nome: "Atencao", cor: "yellow", linha: "atencao" };
+    if (dias <= 30) return { nome: "Critico", cor: "orange", linha: "critico" };
+    return { nome: "Emergencia", cor: "red", linha: "emergencia" };
+}
+
+function parseCSV(texto) {
+    const linhas = texto.split("\n").filter(l => l.trim() !== "");
+    const cabecalho = linhas.shift().split(",");
+
+    return linhas.map(linha => {
+        const valores = linha.split(",");
+        let obj = {};
+        cabecalho.forEach((c, i) => {
+            obj[c.trim()] = valores[i]?.trim();
+        });
+        return obj;
+    });
+}
+
+function carregarFiltro() {
+    const filtro = document.getElementById("filtroCargo");
+    filtro.innerHTML = "";
+
+    const cargos = ["Todos", ...new Set(vagas.map(v => v["CARGO"]).filter(Boolean))];
+    cargos.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        filtro.appendChild(opt);
+    });
+}
+
+function atualizarDashboard() {
+    const filtroCargo = document.getElementById("filtroCargo").value;
+    const tabela = document.getElementById("tabela");
+    tabela.innerHTML = "";
+
+    let cont = { baixo: 0, atencao: 0, critico: 0, emergencia: 0 };
+
+    vagas
+        .filter(v => filtroCargo === "Todos" || v["CARGO"] === filtroCargo)
+        .forEach(v => {
+            const r = risco(v["DIAS EM ABERTO"]);
+            cont[r.linha]++;
+
+            const tr = document.createElement("tr");
+            tr.className = r.linha;
+
+            tr.innerHTML = `
+                <td>${v["PROVIMENTO"] || "-"}</td>
+                <td>${v["CARGO"] || "-"}</td>
+                <td>${v["CLIENTE"] || "-"}</td>
+                <td>${v["DATA DE ABERTURA"] || "-"}</td>
+                <td>${v["DIAS EM ABERTO"] || 0}</td>
+                <td><span class="badge ${r.cor}">${r.nome}</span></td>
+                <td>${v["STATUS"] || "-"}</td>
+                <td>${v["CANDIDATO"] || "-"}</td>
+            `;
+            tabela.appendChild(tr);
+        });
+
+    document.getElementById("baixo").innerHTML = `Baixo<br>${cont.baixo}`;
+    document.getElementById("atencao").innerHTML = `Atencao<br>${cont.atencao}`;
+    document.getElementById("critico").innerHTML = `Critico<br>${cont.critico}`;
+    document.getElementById("emergencia").innerHTML = `Emergencia<br>${cont.emergencia}`;
+}
+
+document.getElementById("csvFile").addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        vagas = parseCSV(e.target.result);
+        carregarFiltro();
+        atualizarDashboard();
+    };
+    reader.readAsText(file);
+});
+
+document.getElementById("filtroCargo").addEventListener("change", atualizarDashboard);
+</script>
+
+</body>
+</html>
